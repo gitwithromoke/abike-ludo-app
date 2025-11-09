@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Classic Ludo — 4 Players (Hotseat)</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --cell: #f8fafc;
+            --muted: #64748b;
+            --red: #ef4444;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --blue: #3b82f6;
+            --board-w: 720px;
+            --cell-gap: 4px;
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: linear-gradient(180deg, #eef2ff, #f1f5f9);
+            color: #0f1724;
+        }
+
+        .wrap {
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 0 0 12px;
+            font-size: 20px
+        }
+
+        .game {
+            display: grid;
+            grid-template-columns: var(--board-w) 320px;
+            gap: 18px;
+            justify-content: center;
+            align-items: start;
+            margin: 0 auto
+        }
+
+        @media(max-width:980px) {
+            .game {
+                grid-template-columns: 1fr
+            }
+        }
+
+        /* Board (15x15 grid) */
+        .board {
+            width: var(--board-w);
+            height: var(--board-w);
+            background: linear-gradient(180deg, #fff, #fbfdff);
+            border-radius: 12px;
+            padding: 12px;
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            gap: var(--cell-gap);
+            aspect-ratio: 1 / 1; /* keep square shape */
+            box-shadow: 0 10px 30px rgba(2, 6, 23, 0.08);
+            position: relative;
+        }
+
+        .cell {
+            background: var(--cell);
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: var(--muted)
+        }
+
+        /* big colored bases in corners */
+        .base-red {
+            grid-column: 1/6;
+            grid-row: 1/6;
+            background: linear-gradient(180deg, #fff5f5, #fff);
+            border-radius: 8px;
+            padding: 6px;
+        }
+
+        .base-green {
+            grid-column: 11/16;
+            grid-row: 1/6;
+            background: linear-gradient(180deg, #f0fdf4, #fff);
+            border-radius: 8px;
+            padding: 6px;
+        }
+
+        .base-yellow {
+            grid-column: 1/6;
+            grid-row: 11/16;
+            background: linear-gradient(180deg, #fffbeb, #fff);
+            border-radius: 8px;
+            padding: 6px;
+        }
+
+        .base-blue {
+            grid-column: 11/16;
+            grid-row: 11/16;
+            background: linear-gradient(180deg, #eff6ff, #fff);
+            border-radius: 8px;
+            padding: 6px;
+        }
+
+        .center {
+            grid-column: 6/11;
+            grid-row: 6/11;
+            background: linear-gradient(180deg, #fff, #f9fbff);
+            border-radius: 8px;
+            display: grid;
+            place-items: center
+        }
+
+        /* highlight start squares and path squares */
+        .path {
+            background: transparent;
+            border: 2px dashed rgba(0, 0, 0, 0.02)
+        }
+
+        .start-red {
+            outline: 4px solid rgba(239, 68, 68, 0.12)
+        }
+
+        .start-green {
+            outline: 4px solid rgba(16, 185, 129, 0.12)
+        }
+
+        .start-yellow {
+            outline: 4px solid rgba(245, 158, 11, 0.12)
+        }
+
+        .start-blue {
+            outline: 4px solid rgba(59, 130, 246, 0.12)
+        }
+
+        /* yards inside bases */
+        .yard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 6px;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-items: center
+        }
+
+        .token {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(2, 6, 23, 0.12);
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            transition: transform .12s, box-shadow .12s;
+        }
+
+        .token:active {
+            transform: translateY(2px);
+            box-shadow: 0 3px 8px rgba(2, 6, 23, 0.08)
+        }
+
+        .token.red {
+            background: var(--red)
+        }
+
+        .token.green {
+            background: var(--green)
+        }
+
+        .token.yellow {
+            background: var(--yellow)
+        }
+
+        .token.blue {
+            background: var(--blue)
+        }
+
+        .token.small {
+            width: 28px;
+            height: 28px;
+            font-size: 12px
+        }
+
+        /* right panel */
+        .panel {
+            background: linear-gradient(180deg, #fff, #fbfdff);
+            padding: 12px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px
+        }
+
+        .dice {
+            height: 120px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #fff, #f6fbff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 56px;
+            font-weight: 900
+        }
+
+        button {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 0;
+            background: var(--blue);
+            color: white;
+            font-weight: 700;
+            cursor: pointer
+        }
+
+        .secondary {
+            background: #64748b
+        }
+
+        .log {
+            min-height: 80px;
+            padding: 8px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #eef2ff;
+            overflow: auto;
+            color: var(--muted)
+        }
+
+        .players {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        .player-pill {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            padding: 8px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #eef2ff
+        }
+
+        .player-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%
+        }
+
+        /* legal highlight */
+        .legal {
+            outline: 4px solid rgba(59, 130, 246, 0.24);
+            transform: translateY(-4px);
+            box-shadow: 0 10px 28px rgba(59, 130, 246, 0.06);
+            z-index: 3
+        }
+        @media (max-width: 980px) {
+    :root {
+        --board-w: 90vw; /* scale board to 90% of viewport */
+    }
+
+    .game {
+        grid-template-columns: 1fr; /* stack board and panel vertically */
+        gap: 12px;
+    }
+
+    .panel {
+        width: 100%; /* panel takes full width */
+    }
+
+    .dice {
+        font-size: 40px; /* smaller dice */
+        height: 80px;
+    }
+
+    .token {
+        width: clamp(20px, 4%, 36px);
+        height: clamp(20px, 4%, 36px);
+        font-size: clamp(10px, 1.5vw, 14px);
+    }
+}
+
+    </style>
+</head>
+
+<body>
+
+    <div class="wrap">
+        <h1>Classic Ludo — 4 Players (Hotseat) — choose token to move</h1>
+        <div class="game">
+            <div id="board" class="board" role="application" aria-label="Ludo board">
+                <!-- cells will be created by JS -->
+            </div>
+
+            <div class="panel" aria-label="controls">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <div>
+                        <div style="font-size:13px;color:#334155;font-weight:700">Turn</div>
+                        <div id="turnLabel" style="font-size:18px;margin-top:6px">Red</div>
+                    </div>
+                    <div>
+                        <div style="font-size:13px;color:#334155;font-weight:700">Goal</div>
+                        <div style="font-size:14px;margin-top:6px">All 4 tokens home</div>
+                    </div>
+                </div>
+
+
+
+                <div id="dice" class="dice" aria-live="polite">—</div>
+
+                <div style="display:flex;gap:8px;margin-top:8px">
+                    <button id="rollBtn">Roll (R)</button>
+                    <button id="endBtn" class="secondary">End Turn</button>
+                    <button id="resetBtn" class="secondary">New Game</button>
+                </div>
+
+                <div style="margin-top:12px">
+                    <div style="font-weight:700;font-size:13px">Players</div>
+                    <div class="players" style="margin-top:6px">
+                        <div class="player-pill">
+                            <div class="player-dot" style="background:var(--red)"></div> Red
+                        </div>
+                        <div class="player-pill">
+                            <div class="player-dot" style="background:var(--green)"></div> Green
+                        </div>
+                        <div class="player-pill">
+                            <div class="player-dot" style="background:var(--yellow)"></div> Yellow
+                        </div>
+                        <div class="player-pill">
+                            <div class="player-dot" style="background:var(--blue)"></div> Blue
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top:12px">
+                    <div style="font-weight:700;font-size:13px">Log</div>
+                    <div id="log" class="log" role="log" aria-live="polite">Press Roll to start. You need a 6 to bring a
+                        token out of the yard.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* Classic Ludo — full playable hot-seat, players choose which token to move */
+
+        const boardEl = document.getElementById('board');
+        const diceEl = document.getElementById('dice');
+        const rollBtn = document.getElementById('rollBtn');
+        const endBtn = document.getElementById('endBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const logEl = document.getElementById('log');
+        const turnLabel = document.getElementById('turnLabel');
+
+        const COLORS = ['red', 'green', 'yellow', 'blue'];
+
+        // build 15x15 grid cells
+        const ROWS = 15, COLS = 15;
+        const cells = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.r = r; cell.dataset.c = c;
+                boardEl.appendChild(cell);
+                cells.push(cell);
+            }
+        }
+
+        // create corner base overlays (4x4 yards) and center hub
+        function createBases() {
+            // red base top-left  (1..5 rows/cols in earlier layout)
+            const redBase = document.createElement('div'); redBase.className = 'base-red'; redBase.style.gridColumn = '1/6'; redBase.style.gridRow = '1/6';
+            const redYard = createYard(0);
+            redBase.appendChild(redYard);
+            boardEl.appendChild(redBase);
+
+            const greenBase = document.createElement('div'); greenBase.className = 'base-green'; greenBase.style.gridColumn = '11/16'; greenBase.style.gridRow = '1/6';
+            const greenYard = createYard(1);
+            greenBase.appendChild(greenYard);
+            boardEl.appendChild(greenBase);
+
+            const yellowBase = document.createElement('div'); yellowBase.className = 'base-yellow'; yellowBase.style.gridColumn = '1/6'; yellowBase.style.gridRow = '11/16';
+            const yellowYard = createYard(2);
+            yellowBase.appendChild(yellowYard);
+            boardEl.appendChild(yellowBase);
+
+            const blueBase = document.createElement('div'); blueBase.className = 'base-blue'; blueBase.style.gridColumn = '11/16'; blueBase.style.gridRow = '11/16';
+            const blueYard = createYard(3);
+            blueBase.appendChild(blueYard);
+            boardEl.appendChild(blueBase);
+
+            const center = document.createElement('div'); center.className = 'center'; center.style.gridColumn = '6/11'; center.style.gridRow = '6/11';
+            center.innerHTML = '<div style="text-align:center"><div style="font-weight:800;font-size:14px">HOME</div><div style="font-size:12px;color:#64748b">Finish area</div></div>';
+            boardEl.appendChild(center);
+        }
+
+        // create a yard DOM block with 4 token slots for player p
+        const tokenElems = {}; // key "p_t"
+        function createYard(p) {
+            const box = document.createElement('div'); box.className = 'yard';
+            for (let t = 0; t < 4; t++) {
+                const token = document.createElement('div');
+                token.className = `token ${COLORS[p]}`;
+                token.dataset.player = p; token.dataset.token = t;
+                token.textContent = t + 1;
+                token.addEventListener('click', () => onTokenClick(Number(p), Number(t)));
+                tokenElems[`${p}_${t}`] = token;
+                box.appendChild(token);
+            }
+            return box;
+        }
+
+        // Build path mapping: a 52-step loop around the center 6x6 block.
+        // We'll programatically generate positions so mapping is precise.
+        function gridIndex(r, c) { return r * COLS + c; }
+        const path = (function buildPath() {
+            const seq = [];
+            // Start from (6,0) moving right 6 positions -> indices 0..5
+            let r = 6, c = 0;
+            for (let i = 0; i < 6; i++) seq.push(gridIndex(r, c + i)); // (6,0) .. (6,5)
+            // up from (5,5) to (0,5)
+            for (let i = 1; i <= 6; i++) seq.push(gridIndex(r - i, c + 5)); // (5,5)..(0,5)
+            // right from (0,6) to (0,9)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(0, c + 5 + i)); // (0,6)..(0,9)
+            // down from (1,9) to (6,9)
+            for (let i = 1; i <= 6; i++) seq.push(gridIndex(i, c + 9)); // (1,9)..(6,9)
+            // right from (6,10) to (6,14)
+            for (let i = 1; i <= 5; i++) seq.push(gridIndex(6, 9 + i)); // (6,10)..(6,14)
+            // down from (7,14) to (10,14)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(6 + i, 14)); // (7,14)..(10,14)
+            // left from (10,13) to (10,9)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(10, 14 - i)); // (10,13)..(10,10)
+            // down from (11,9) to (14,9)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(10 + i, 9)); // (11,9)..(14,9)
+            // left from (14,8) to (14,5)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(14, 9 - i)); // (14,8)..(14,5)
+            // up from (13,5) to (10,5)
+            for (let i = 1; i <= 4; i++) seq.push(gridIndex(14 - i, 5)); // (13,5)..(10,5)
+            // left from (10,4) to (10,0)
+            for (let i = 1; i <= 5; i++) seq.push(gridIndex(10, 5 - i)); // (10,4)..(10,0)
+            // up from (9,0) to (7,0)
+            for (let i = 1; i <= 3; i++) seq.push(gridIndex(10 - i, 0)); // (9,0)..(7,0)
+            // ensure length 52 (trim / wrap)
+            const res = [];
+            for (let i = 0; i < 52; i++) res.push(seq[i % seq.length]);
+            return res;
+        })();
+
+        // map start indices for each player on the 0..51 loop
+        const START_INDEX = [0, 13, 26, 39];
+
+        // home path cells for each player (52..57) location mapping (visual coordinates inside center region)
+        const HOME_CELLS = [
+            // red : cells from just after red's finish entry toward center
+            [gridIndex(5, 6), gridIndex(4, 6), gridIndex(3, 6), gridIndex(2, 6), gridIndex(1, 6), gridIndex(1, 7)],
+            // green
+            [gridIndex(6, 10), gridIndex(6, 11), gridIndex(6, 12), gridIndex(6, 13), gridIndex(7, 13), gridIndex(7, 12)],
+            // yellow
+            [gridIndex(9, 6), gridIndex(10, 6), gridIndex(11, 6), gridIndex(12, 6), gridIndex(13, 6), gridIndex(13, 7)],
+            // blue
+            [gridIndex(6, 4), gridIndex(6, 3), gridIndex(6, 2), gridIndex(6, 1), gridIndex(7, 1), gridIndex(7, 2)]
+        ];
+
+        // Paint visual path squares and starting squares so players can see where tokens go
+        function paintPath() {
+            // mark all path cells
+            for (let i = 0; i < path.length; i++) {
+                const idx = path[i];
+                const el = cells[idx];
+                el.classList.add('path');
+            }
+            // mark starts (entry cells where a token appears when leaving yard)
+            START_INDEX.forEach((s, p) => {
+                const el = cells[path[s]];
+                el.classList.add(`start-${COLORS[p]}`);
+            });
+            // mark home cells visually
+            for (let p = 0; p < 4; p++) {
+                HOME_CELLS[p].forEach(hidx => {
+                    if (hidx >= 0 && hidx < cells.length) cells[hidx].classList.add('path');
+                });
+            }
+        }
+
+        // GAME STATE
+        let players = []; // each { tokens: [-1..], finished: number }
+        let turn = 0; // 0..3
+        let dice = null;
+        let rolled = false;
+
+        // init players and tokens
+        function initState() {
+            players = [];
+            for (let p = 0; p < 4; p++) {
+                players.push({ color: COLORS[p], tokens: [-1, -1, -1, -1], finished: 0 });
+            }
+            turn = 0; dice = null; rolled = false;
+            // create token elements (we did yards earlier) but later tokens move onto cells by appending elements
+            // tokenElems already created; ensure their classes present
+        }
+
+        // render board: attach tokens to proper cells or yards
+        function render() {
+            // clear all path cell children (we will append tokens to their new locations)
+            cells.forEach(cell => {
+                // keep visual label but remove appended tokens (token elements will be appended)
+                // remove only token elements, leave other overlays intact
+                const tokenChildren = Array.from(cell.querySelectorAll('.token'));
+                tokenChildren.forEach(t => cell.removeChild(t));
+            });
+
+            // For each player token, determine where to place it in DOM
+            for (let p = 0; p < 4; p++) {
+                for (let t = 0; t < 4; t++) {
+                    const pos = players[p].tokens[t];
+                    const key = `${p}_${t}`;
+                    const el = tokenElems[key];
+                    el.classList.remove('legal');
+                    if (pos === -1) {
+                        // it's in yard — ensure it's inside that player's yard container (we created yards inside bases)
+                        // find the base container for the player and ensure the element is inside it (createYard appended them)
+                        // In our implementation token elements are already inside the yard DOM created earlier; no-op.
+                        // But to be safe, if it is not inside, append to first yard occurrence
+                        if (!el.closest('.yard')) {
+                            // find a yard inside base: query by player's color base
+                            const base = boardEl.querySelector(`.base-${COLORS[p]}`);
+                            const yard = base && base.querySelector('.yard');
+                            if (yard) yard.appendChild(el);
+                        }
+                    } else if (pos >= 0 && pos < 52) {
+                        const idx = path[pos];
+                        const target = cells[idx];
+                        if (target) target.appendChild(el);
+                    } else if (pos >= 52) {
+                        // home stretch: map pos (52..57) to HOME_CELLS
+                        const offset = pos - 52;
+                        const hidx = HOME_CELLS[p][offset];
+                        if (hidx !== undefined && hidx >= 0 && hidx < cells.length) cells[hidx].appendChild(el);
+                        else {
+                            // fallback center
+                            cells[7 * 15 + 7].appendChild(el);
+                        }
+                    }
+                }
+            }
+
+            // update UI info
+            turnLabel.textContent = COLORS[turn].charAt(0).toUpperCase() + COLORS[turn].slice(1);
+            diceEl.textContent = dice === null ? '—' : dice;
+        }
+
+        // helper: log messages
+        function log(msg) {
+            const d = document.createElement('div'); d.textContent = `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — ${msg}`;
+            logEl.prepend(d);
+        }
+
+        // roll dice
+        // function rollDice() {
+        //     if (rolled) return;
+        //     dice = Math.floor(Math.random() * 6) + 1;
+        //     rolled = true;
+        //     render();
+        //     log(`${COLORS[turn].toUpperCase()} rolled a ${dice}`);
+        //     highlightLegal();
+        // }
+        // roll dice with a little animation
+        function rollDice() {
+            if (rolled) return;
+
+            rolled = true;
+            let rolls = 10; // number of animation steps
+            let current = 0;
+
+            const anim = setInterval(() => {
+                const fakeRoll = Math.floor(Math.random() * 6) + 1;
+                diceEl.textContent = fakeRoll;
+                current++;
+                if (current >= rolls) {
+                    clearInterval(anim);
+                    dice = Math.floor(Math.random() * 6) + 1;
+                    diceEl.textContent = dice;
+                    log(`${COLORS[turn].toUpperCase()} rolled a ${dice}`);
+                    highlightLegal();
+                }
+            }, 80); // 80ms per frame
+        }
+
+
+        // compute advancing result
+        function advancePosition(playerIndex, fromPos, steps) {
+            // from yard
+            if (fromPos === -1) {
+                if (steps !== 6) return null;
+                return START_INDEX[playerIndex] % 52;
+            }
+            // If on main loop
+            if (fromPos >= 0 && fromPos < 52) {
+                const start = START_INDEX[playerIndex];
+                // the cell which leads into home entry is (start + 51) % 52
+                const finishEntry = (start + 51) % 52;
+                // distance from current to finishEntry along loop
+                const distToEntry = (finishEntry - fromPos + 52) % 52;
+                if (steps <= distToEntry) {
+                    return (fromPos + steps) % 52;
+                } else {
+                    // steps that go into home: steps - distToEntry - 1 gives offset into home (0..5)
+                    const over = steps - distToEntry - 1;
+                    const homeIndex = 52 + over;
+                    if (homeIndex > 57) return null; // can't move beyond final
+                    return homeIndex;
+                }
+            }
+            // If already in home (52..57), just move forward if within bounds
+            if (fromPos >= 52) {
+                const dest = fromPos + steps;
+                if (dest > 57) return null;
+                return dest;
+            }
+            return null;
+        }
+
+        // check legal moves for player given dice
+        function legalMovesForPlayer(pIndex, d) {
+            const res = [];
+            for (let i = 0; i < 4; i++) {
+                const pos = players[pIndex].tokens[i];
+                const dest = advancePosition(pIndex, pos, d);
+                if (dest === null) continue;
+                // cannot land on own token (no stacking)
+                let blocked = false;
+                for (let j = 0; j < 4; j++) {
+                    if (players[pIndex].tokens[j] === dest) blocked = true;
+                }
+                if (!blocked) res.push({ token: i, dest });
+            }
+            return res;
+        }
+
+        // highlight legal tokens by adding .legal to their element
+        function highlightLegal() {
+            // remove previous
+            for (const k in tokenElems) tokenElems[k].classList.remove('legal');
+            if (!rolled) return;
+            const moves = legalMovesForPlayer(turn, dice);
+            if (moves.length === 0) {
+                log(`${COLORS[turn].toUpperCase()} has no legal moves.`);
+                // if no legal moves: if rolled a 6, player still ends turn (common variant: if no move, turn ends except when 6 gives extra roll? We'll end turn)
+                // But we let user press End Turn
+                return;
+            }
+            moves.forEach(m => {
+                const el = tokenElems[`${turn}_${m.token}`];
+                if (el) el.classList.add('legal');
+            });
+        }
+
+        // token click handler (attempt to move)
+        function onTokenClick(p, t) {
+            if (p !== turn) return; // only active player's tokens respond
+            if (!rolled) return; // must roll first
+            const moves = legalMovesForPlayer(turn, dice);
+            const chosen = moves.find(m => m.token === t);
+            if (!chosen) {
+                log('That token cannot move with the current roll.');
+                return;
+            }
+            moveToken(turn, t, chosen.dest);
+        }
+
+        // perform move, handle capture and finishing logic
+        function moveToken(p, t, dest) {
+            const prev = players[p].tokens[t];
+            players[p].tokens[t] = dest;
+
+            // handle capture: if dest on main loop, send any opponent tokens at that position to yard (-1)
+            if (dest >= 0 && dest < 52) {
+                for (let op = 0; op < 4; op++) {
+                    if (op === p) continue;
+                    for (let ot = 0; ot < 4; ot++) {
+                        if (players[op].tokens[ot] === dest) {
+                            players[op].tokens[ot] = -1;
+                            log(`${COLORS[p].toUpperCase()} captured ${COLORS[op].toUpperCase()}'s token ${ot + 1}.`);
+                        }
+                    }
+                }
+            }
+            // check for finish counts
+            updateFinished(p);
+
+            // If dice was 6: keep turn (player gets another roll) — allow them to roll again
+            if (dice === 6) {
+                rolled = false; // allow next roll
+                dice = null;
+                render();
+                log(`${COLORS[p].toUpperCase()} rolled a 6 — roll again.`);
+                return;
+            }
+            // otherwise auto end turn
+            endTurn();
+            render();
+        }
+
+        // update finished count and detect win
+        function updateFinished(p) {
+            const fin = players[p].tokens.filter(x => x >= 52 && x <= 57).length;
+            players[p].finished = fin;
+            if (fin === 4) {
+                log(`${COLORS[p].toUpperCase()} has all tokens home — wins!`);
+                setTimeout(() => alert(`${COLORS[p].toUpperCase()} wins! 🎉`), 100);
+                // disable controls
+                rollBtn.disabled = true; endBtn.disabled = true;
+            }
+        }
+
+        // end turn to next player
+        function endTurn() {
+            // clear legal highlights
+            for (const k in tokenElems) tokenElems[k].classList.remove('legal');
+            rolled = false; dice = null;
+            turn = (turn + 1) % 4;
+            log(`Turn: ${COLORS[turn].toUpperCase()}`);
+            render();
+        }
+
+        // reset game
+        function resetGame() {
+            initState();
+            // reset token elements back to yards
+            // remove tokens from any cells and reappend into yard DOM nodes (we created yard inside base)
+            // We'll re-create the yard content by removing existing yard elements and re-creating them
+            // First remove any token children from cells and then re-create yards:
+            // Remove token elems from wherever they are (they stay in tokenElems map)
+            cells.forEach(c => {
+                const tkns = Array.from(c.querySelectorAll('.token'));
+                tkns.forEach(t => c.removeChild(t));
+            });
+            // Remove existing yards and bases (they will be re-created)
+            const bases = Array.from(boardEl.querySelectorAll('.base-red, .base-green, .base-yellow, .base-blue, .center'));
+            bases.forEach(b => boardEl.removeChild(b));
+            // re-create bases and yards
+            createBases();
+            // reattach tokens into yards (createYard already appended tokenElems)
+            // reset state and UI
+            rollBtn.disabled = false; endBtn.disabled = false;
+            logEl.innerHTML = '';
+            log('New game — press Roll. You need a 6 to leave yard.');
+            render();
+        }
+
+        // keyboard support
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'r') rollBtn.click();
+        });
+
+        // bindings
+        rollBtn.addEventListener('click', () => {
+            if (rollBtn.disabled) return;
+            rollDice();
+        });
+        endBtn.addEventListener('click', () => { endTurn(); render(); });
+        resetBtn.addEventListener('click', () => { resetGame(); });
+
+        // initial build
+        createBases();
+        paintPath();
+        initState();
+        resetGame();
+        render();
+
+    </script>
+</body>
+
+</html>
